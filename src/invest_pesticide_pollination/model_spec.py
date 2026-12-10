@@ -37,9 +37,9 @@ inputs[_landcover_table_index] = spec.CSVInput(
     about=gettext(
         "A table mapping each LULC class to nesting availability and floral"
         " abundance data for each substrate and season in that LULC class,"
-        " as well as crop pollination dependency and value where appropriate."
-        " All values in the LULC raster must have corresponding entries in this"
-        " table."
+        " as well as crop pollination dependency and value and pesticide application"
+        " rate where appropriate. All values in the LULC raster must have corresponding"
+        " entries in this table."
     ),
     columns=[
         spec.LULC_TABLE_COLUMN,
