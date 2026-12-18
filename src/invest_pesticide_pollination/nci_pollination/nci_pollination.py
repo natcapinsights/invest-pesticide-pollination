@@ -14,6 +14,7 @@ from natcap.invest import validation
 
 # NCI
 from .model_spec import MODEL_SPEC
+from .registry import build_registry
 
 # Logging
 LOGGER = logging.getLogger(__name__)
@@ -39,6 +40,9 @@ def execute(
 
     Args:
         args (dict): dictionary of model arguments, as per InVEST requirements. See model spec for details.
+
+    Returns:
+        dict: maps the ids of outputs in ``MODEL_SPEC`` to the paths of created files.
     """
 
     # Creating string path args for InVEST model execution
@@ -90,7 +94,7 @@ def execute(
             (file_registry["pollinator_supply_[SPECIES]", species], 1)
             for species in scenario_variables["species_list"]
         ],
-        natcap.invest.pollination._sum_arrays,
+        natcap.invest.pollination.pollination._sum_arrays,
         file_registry["pollinator_supply_index"],
         gdal.GDT_Float32,
         _INDEX_NODATA,
@@ -144,7 +148,7 @@ def execute(
             (file_registry["convolve_ps_[SPECIES]", species], 1)
             for species in scenario_variables["species_list"]
         ],
-        natcap.invest.pollination._sum_arrays,
+        natcap.invest.pollination.pollination._sum_arrays,
         file_registry["pollinator_visitation_index"],
         gdal.GDT_Float32,
         _INDEX_NODATA,
@@ -249,7 +253,7 @@ def execute(
                     (file_registry[f"attributed_{yield_type}_[SPECIES]", species], 1)
                     for species in scenario_variables["species_list"]
                 ],
-                natcap.invest.pollination._sum_arrays,
+                natcap.invest.pollination.pollination._sum_arrays,
                 file_registry[f"attributed_{yield_type}"],
                 gdal.GDT_Float32,
                 _INDEX_NODATA,
@@ -258,6 +262,7 @@ def execute(
     # If scenario analysis is not requested, we can exit early after running the
     # baseline model. Otherwise, we continue to process the scenario-specific
     # marginal value calculations.
+    scenario_file_registry = None
     if "scenario_analysis" in args and args["scenario_analysis"]:
 
         # Process the scenario suffix into the results suffix
@@ -353,7 +358,7 @@ def execute(
         # Iterate through species
         for species in scenario_variables["species_list"]:
             # Calculate habitat nesting per species
-            natcap.invest.pollination._calculate_habitat_nesting_index(
+            natcap.invest.pollination.pollination._calculate_habitat_nesting_index(
                 scenario_variables["nesting_substrate_index_path"],
                 scenario_variables["species_substrate_index"][species],
                 scenario_file_registry["habitat_nesting_index_[SPECIES]", species],
@@ -364,7 +369,7 @@ def execute(
                 LOGGER.debug(
                     f"Calculating seasonal forage for {species} in {season} (scenario)"
                 )
-                natcap.invest.pollination._multiply_by_scalar(
+                natcap.invest.pollination.pollination._multiply_by_scalar(
                     scenario_file_registry[
                         "relative_floral_abundance_index_[SEASON]", season
                     ],
@@ -388,7 +393,7 @@ def execute(
                     )
                     for season in scenario_variables["season_list"]
                 ],
-                natcap.invest.pollination._sum_arrays,
+                natcap.invest.pollination.pollination._sum_arrays,
                 scenario_file_registry[
                     "local_foraging_effectiveness_[SPECIES]", species
                 ],
@@ -414,7 +419,7 @@ def execute(
                         "habitat_nesting_density_[SPECIES]", species
                     ],  # baseline
                     file_registry["floral_resources_[SPECIES]", species],  # baseline
-                    scenario_file_registry[
+                    file_registry[
                         "local_foraging_effectiveness_[SPECIES]", species
                     ],  # baseline
                     scenario_file_registry[
@@ -491,7 +496,7 @@ def execute(
                 (scenario_file_registry["d_pollinator_supply_[SPECIES]", species], 1)
                 for species in scenario_variables["species_list"]
             ],
-            natcap.invest.pollination._sum_arrays,
+            natcap.invest.pollination.pollination._sum_arrays,
             scenario_file_registry["d_pollinator_supply_index"],
             gdal.GDT_Float32,
             _INDEX_NODATA,
@@ -514,11 +519,32 @@ def execute(
                         )
                         for species in scenario_variables["species_list"]
                     ],
-                    natcap.invest.pollination._sum_arrays,
+                    natcap.invest.pollination.pollination._sum_arrays,
                     scenario_file_registry[f"d_{yield_type}"],
                     gdal.GDT_Float32,
                     _INDEX_NODATA,
                 )
+
+    return build_registry(
+        MODEL_SPEC.outputs,
+        args,
+        file_registry,
+        scenario_file_registry,
+        get_field_values(scenario_variables),
+    )
+
+
+def get_field_values(scenario_variables: dict) -> dict:
+    """Get the values that are substituted into the model's output filenames."""
+    return {
+        "SPECIES": scenario_variables["species_list"],
+        "SEASON": scenario_variables["season_list"],
+        "SUBSTRATE": scenario_variables["substrate_list"],
+        "ALPHA": [
+            f"{alpha / scenario_variables['landcover_mean_pixel_size']:.6f}"
+            for alpha in scenario_variables["alpha_value"].values()
+        ],
+    }
 
 
 def _parse_scenario_variables(args):
@@ -531,7 +557,7 @@ def _parse_scenario_variables(args):
     """
     # Add farm_vector_path to args to avoid issues with parsing scenario variables
     args["farm_vector_path"] = args.get("farm_vector_path")
-    scenario_variables = natcap.invest.pollination._parse_scenario_variables(args)
+    scenario_variables = natcap.invest.pollination.pollination._parse_scenario_variables(args)
 
     # Create reclass dicts for each of the yield-related fields, mapping LULC codes to the appropriate values from the biophysical table
     landcover_biophysical_df = MODEL_SPEC.get_input(

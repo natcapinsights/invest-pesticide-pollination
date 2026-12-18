@@ -18,6 +18,7 @@ from natcap.invest import validation
 from . import nci_pollination
 
 from .model_spec import MODEL_SPEC
+from .nci_pollination.registry import build_registry
 from .utils import (
     assign_raster_labels_and_colors_from_csv,
     assign_raster_labels_and_hex_colors,
@@ -75,6 +76,8 @@ _TOX_DICT = {
     "colors": ["#fee0d2", "#fc9272", "#de2d26"],
 }
 
+# Digits are ordered toxicity, habitat quality, restoration potential, to match the order
+# in which _combine_raster_op combines rasters and the codes in decision_table.csv
 COMBINATION_DICT = {
     "categories": [],
     "complex_values": [],
@@ -82,9 +85,9 @@ COMBINATION_DICT = {
 }
 for i, j in enumerate(
     itertools.product(
-        _POLLINATOR_MV_DICT["values"],
-        _POLLINATOR_LANDSCAPE_SCORE_DICT["values"],
         _TOX_DICT["values"],
+        _POLLINATOR_LANDSCAPE_SCORE_DICT["values"],
+        _POLLINATOR_MV_DICT["values"],
     )
 ):
     COMBINATION_DICT["categories"].append(j)
@@ -96,9 +99,9 @@ for i, j in enumerate(
 COMBINATION_DICT["labels"] = [
     " | ".join(str(j) for j in i)
     for i in itertools.product(
-        _POLLINATOR_MV_DICT["labels"],
-        _POLLINATOR_LANDSCAPE_SCORE_DICT["labels"],
         _TOX_DICT["labels"],
+        _POLLINATOR_LANDSCAPE_SCORE_DICT["labels"],
+        _POLLINATOR_MV_DICT["labels"],
     )
 ]
 
@@ -318,6 +321,8 @@ def execute(args: dict):
             quality, restoration potential, and pesticide toxicity.
             Requires ``args['pesticide_analysis']`` to be True.
 
+    Returns:
+        dict: maps the ids of outputs in ``MODEL_SPEC`` to the paths of created files.
     """
 
     # Run NCI Pollination Marginal Value model
@@ -360,10 +365,24 @@ def execute(args: dict):
                 logger.debug(f"Missing file: {f}")
         nci_pollination.execute(args)
 
+    def get_registry():
+        """Collect all files created by this model and the NCI Pollination model."""
+        field_values = nci_pollination.nci_pollination.get_field_values(
+            pol_scenario_variables
+        )
+        field_values["PESTICIDE"] = [args["pesticide_name"]]
+        return build_registry(
+            MODEL_SPEC.outputs,
+            args,
+            file_registry,
+            pollination_mv_file_registry,
+            field_values,
+        )
+
     # If pesticide analysis is not requested, we can exit early after running the
     # NCI Pollination model. Otherwise, we continue to process the pesticide analysis
     if "pesticide_analysis" not in args or not args["pesticide_analysis"]:
-        return
+        return get_registry()
 
     pesticide = args["pesticide_name"]
 
@@ -542,7 +561,7 @@ def execute(args: dict):
         "landscape_decision_analysis" not in args
         or not args["landscape_decision_analysis"]
     ):
-        return
+        return get_registry()
 
     # Create cmap table for eventual decision raster
     cmap_dict = {
@@ -706,6 +725,8 @@ def execute(args: dict):
             clr_path=file_registry["decision_matrix_colormap"],
             raster_band_label="Decision",
         )
+
+    return get_registry()
 
 
 @validation.invest_validator

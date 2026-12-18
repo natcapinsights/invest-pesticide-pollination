@@ -14,12 +14,34 @@ model_title = "NCI Pollination"
 
 # 2. Create inputs and input field order
 
+# Labeled groups of inputs, in the order they are displayed in the InVEST Workbench.
+# Every input that isn't hidden must appear in exactly one group.
+input_field_order = [
+    spec.InputGroup(input_ids=["workspace_dir", "results_suffix"]),
+    spec.InputGroup(
+        group_label=gettext("Land Cover and Pollinators"),
+        input_ids=[
+            "landcover_raster_path",
+            "landcover_biophysical_table_path",
+            "guild_table_path",
+        ],
+    ),
+    spec.InputGroup(
+        group_label=gettext("Crop Yield"),
+        input_ids=["crop_yield"],
+    ),
+    spec.InputGroup(
+        group_label=gettext("Scenario Analysis"),
+        input_ids=[
+            "scenario_analysis",
+            "scenario_landcover_raster_path",
+            "scenario_suffix",
+        ],
+    ),
+]
+
 # Remove farm-related fields and files from model spec
 _farm_input_ids = ["farm_vector_path"]
-input_field_order = [
-    [x for x in sublist if x not in _farm_input_ids]
-    for sublist in input_model_spec.input_field_order
-]
 inputs = [x for x in input_model_spec.inputs if x.id not in _farm_input_ids]
 
 # Get index of the landcover table
@@ -87,13 +109,7 @@ inputs[_landcover_table_index] = spec.CSVInput(
     index_col="lucode",
 )
 
-# Extend crop yield analysis
-input_field_order.extend(
-    [
-        ["crop_yield"],
-        ["scenario_analysis", "scenario_landcover_raster_path", "scenario_suffix"],
-    ]
-)
+# Add crop yield and scenario analysis inputs
 inputs.extend(
     [
         spec.BooleanInput(
@@ -412,13 +428,22 @@ outputs.extend(
 
 
 # 4. Create model spec from the base
-MODEL_SPEC = input_model_spec.model_copy(
-    deep=True,
-    update={
+# Construct a new ModelSpec rather than using model_copy(), which skips validation
+MODEL_SPEC = spec.ModelSpec(
+    **{
+        **dict(input_model_spec),
         "model_id": model_id,
         "model_title": model_title,
+        # InVEST imports this module to find execute(); must not inherit the base model's
+        "module_name": __package__,
+        "reporter": f"{__package__}.reporter",
+        "userguide": "https://github.com/natcapinsights/nci-pollination",
+        "about": gettext(
+            "Extends the InVEST Crop Pollination model with pixel-level crop yield,"
+            " attribution of yield to pollinator habitat, and scenario analysis."
+        ),
         "input_field_order": input_field_order,
         "inputs": inputs,
         "outputs": outputs,
-    },
+    }
 )

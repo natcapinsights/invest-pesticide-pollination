@@ -90,6 +90,10 @@ Most other intermediate calculation rasters are written to `intermediate_outputs
 
 See [`model_spec.py`](invest_pesticide_pollination/model_spec.py) for the full input/output specification.
 
+## Report
+
+When run through InVEST 3.21 or later, the model also saves an HTML summary of its results and inputs to the workspace as `pesticide_pollination_report[SUFFIX].html`. To skip it when using the `invest` command line, pass `--no-report`.
+
 ## Project context
 
 Developed as part of the USFWS Great Lakes Pollinators project.

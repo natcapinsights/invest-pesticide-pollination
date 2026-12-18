@@ -14,10 +14,10 @@ authors = [
 maintainers = [{ name = "Chris Nootenboom", email = "chris.nootenboom@natcapinsights.com" }]
 license = "Apache-2.0"
 readme = "README.md"
-license-files = ["LICENSE"]
+license-files = ["LICENSE.txt"]
 requires-python = ">=3.14"
 dependencies = [
-    "natcap.invest>=3.20",
+    "natcap.invest>=3.21",
     "pygeoprocessing",
     "gdal",
     "numpy",
@@ -58,7 +58,7 @@ conda_dependencies = [
   "python==3.14",  
   "gdal",
   "pygeoprocessing",  # install from conda-forge rather than building wheel with pip
-  "natcap.invest>=3.20.0",  # install from conda-forge rather than building wheel with pip
+  "natcap.invest>=3.21.0",  # install from conda-forge rather than building wheel with pip
   "numpy",
   "pandas",
   "matplotlib",

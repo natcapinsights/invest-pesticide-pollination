@@ -14,7 +14,8 @@ model_title = "Pesticide Pollinator Risk"
 
 # 2. Create inputs and input field order
 
-inputs = input_model_spec.inputs
+# Copy lists so that the base model spec is not modified
+inputs = list(input_model_spec.inputs)
 
 # Get index of the landcover table
 for i, input_spec in enumerate(inputs):
@@ -169,14 +170,18 @@ inputs[_guild_table_index] = spec.CSVInput(
     index_col="species",
 )
 
-# Add scenario LULC raster and suffix
-input_field_order = input_model_spec.input_field_order
+# Add pesticide and landscape decision analysis inputs
+input_field_order = list(input_model_spec.input_field_order)
 input_field_order.extend(
     [
-        ["pesticide_analysis", "pesticide_name", "drift_distance_m"],
-        [
-            "landscape_decision_analysis",
-        ],
+        spec.InputGroup(
+            group_label=gettext("Pesticide Risk"),
+            input_ids=["pesticide_analysis", "pesticide_name", "drift_distance_m"],
+        ),
+        spec.InputGroup(
+            group_label=gettext("Landscape Decision Analysis"),
+            input_ids=["landscape_decision_analysis"],
+        ),
     ]
 )
 inputs.extend(
@@ -289,7 +294,7 @@ inputs.extend(
 )
 
 # 3. Create outputs
-outputs = input_model_spec.outputs
+outputs = list(input_model_spec.outputs)
 
 # Add marginal value raster outputs
 outputs.extend(
@@ -423,13 +428,22 @@ outputs.extend(
 
 
 # 4. Create model spec from the base
-MODEL_SPEC = input_model_spec.model_copy(
-    deep=True,
-    update={
+# Construct a new ModelSpec rather than using model_copy(), which skips validation
+MODEL_SPEC = spec.ModelSpec(
+    **{
+        **dict(input_model_spec),
         "model_id": model_id,
         "model_title": model_title,
+        # InVEST imports this module to find execute(); must not inherit the base model's
+        "module_name": __package__,
+        "reporter": f"{__package__}.reporter",
+        "userguide": "https://github.com/natcapinsights/invest-pesticide-pollination",
+        "about": gettext(
+            "Extends the InVEST Crop Pollination model with pesticide exposure risk to"
+            " pollinators and recommended landscape actions."
+        ),
         "input_field_order": input_field_order,
         "inputs": inputs,
         "outputs": outputs,
-    },
+    }
 )
