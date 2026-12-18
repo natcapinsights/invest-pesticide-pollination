@@ -512,29 +512,8 @@ def execute(args: dict):
             f"Calculating expected pesticide exposure using pollination consumption ({species})"
         )
 
-        def exposure_op(
-            initial_exposure,
-            pollen_consumption_rate=scenario_variables["pollen_consumption_rate"][
-                species
-            ],
-            exposure_coef=0.31,  # NOTE Exposure coefficient may eventually be by chemical, but for now is a single hard-coded value
-            load_intercept=1,
-        ):
-            # Convert initial exposure in kg to g
-            initial_exposure *= 1e3  # Convert from kg to g
-
-            # Calculate pollen concentration based on initial exposure and load intercept
-            pollen_concentration = (
-                initial_exposure + load_intercept
-            ) ** exposure_coef - load_intercept
-
-            # Calculate pesticide consumption based on pollen concentration and consumption rate
-            pesticide_consumption = pollen_concentration * pollen_consumption_rate
-
-            return pesticide_consumption
-
         pygeoprocessing.raster_map(
-            op=exposure_op,
+            op=ExposureOp(scenario_variables[_POLLEN_CONSUMPTION_RATE_FIELD][species]),
             rasters=[
                 file_registry[
                     "landscape_pesticide_load_[PESTICIDE]_[SPECIES]", pesticide, species
@@ -734,6 +713,76 @@ def execute(args: dict):
         )
 
     return get_registry()
+
+
+class ExposureOp:
+    """Callable converting a pollinator's experience of landscape pesticide
+    load to expected exposure.
+
+    An instance is a pixelwise operation suitable for
+    ``pygeoprocessing.raster_map``, which calls it with a single array of
+    landscape pesticide load (kg) and expects an array of the same shape
+    back.
+
+    The species-specific pollen consumption rate is bound when the instance
+    is constructed, so one instance is built per species.
+
+    Args:
+        pollen_consumption_rate (float): how much pollen the species
+            consumes, in the units of the ``pollen_consumption_rate`` column
+            of the guild table.
+        exposure_coef (float): exponent relating pesticide load to pollen
+            concentration. Optional.
+            NOTE This may eventually be by chemical, but for now a single
+            value is used for all pesticides.
+        load_intercept (float): offset applied to the load before and after
+            exponentiation, so that a zero load gives a zero concentration.
+            Optional.
+    """
+
+    #: Default exponent relating pesticide load to pollen concentration.
+    DEFAULT_EXPOSURE_COEF = 0.31
+    #: Default offset keeping the load-to-concentration curve through zero.
+    DEFAULT_LOAD_INTERCEPT = 1
+
+    def __init__(
+        self,
+        pollen_consumption_rate,
+        exposure_coef=DEFAULT_EXPOSURE_COEF,
+        load_intercept=DEFAULT_LOAD_INTERCEPT,
+    ):
+        self.pollen_consumption_rate = pollen_consumption_rate
+        self.exposure_coef = exposure_coef
+        self.load_intercept = load_intercept
+
+    def __call__(self, initial_exposure):
+        """Calculate expected pesticide consumption from a pesticide load.
+
+        Args:
+            initial_exposure (numpy.ndarray): landscape pesticide load, in kg.
+
+        Returns:
+            ``numpy.ndarray`` of expected pesticide consumption, in the units
+            implied by the pollen consumption rate.
+        """
+        # Convert initial exposure in kg to g
+        exposure_g = initial_exposure * 1e3
+
+        # Calculate pollen concentration based on initial exposure and load intercept
+        pollen_concentration = (
+            exposure_g + self.load_intercept
+        ) ** self.exposure_coef - self.load_intercept
+
+        # Calculate pesticide consumption based on pollen concentration and consumption rate
+        return pollen_concentration * self.pollen_consumption_rate
+
+    def __repr__(self):
+        return (
+            f"{type(self).__name__}("
+            f"pollen_consumption_rate={self.pollen_consumption_rate!r}, "
+            f"exposure_coef={self.exposure_coef!r}, "
+            f"load_intercept={self.load_intercept!r})"
+        )
 
 
 @validation.invest_validator
