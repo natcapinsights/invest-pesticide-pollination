@@ -517,13 +517,20 @@ def execute(args: dict):
             pollen_consumption_rate=scenario_variables["pollen_consumption_rate"][
                 species
             ],
-            exposure_coef=0.31,  # NOTE Exposure coefficient may eventually be by chemcial, but for now is a single hard-coded value
+            exposure_coef=0.31,  # NOTE Exposure coefficient may eventually be by chemical, but for now is a single hard-coded value
             load_intercept=1,
         ):
+            # Convert initial exposure in kg to g
+            initial_exposure *= 1e3  # Convert from kg to g
+
+            # Calculate pollen concentration based on initial exposure and load intercept
             pollen_concentration = (
                 initial_exposure + load_intercept
             ) ** exposure_coef - load_intercept
+
+            # Calculate pesticide consumption based on pollen concentration and consumption rate
             pesticide_consumption = pollen_concentration * pollen_consumption_rate
+
             return pesticide_consumption
 
         pygeoprocessing.raster_map(
